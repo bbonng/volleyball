@@ -901,10 +901,10 @@ function ensurePeer(cb){
 function ctlTry(){
   if(ctl.busy||!ctl.code)return;
   ctl.busy=true;chip();
-  const done=setTimeout(()=>{ctl.busy=false;chip()},7000);
+  const done=setTimeout(()=>{ctl.busy=false;ctl.failed=true;chip()},7000);
   ensurePeer(()=>{
     const conn=ctl.peer.connect(PEER_PREFIX+ctl.code,{reliable:true});
-    conn.on('open',()=>{clearTimeout(done);ctl.busy=false;if(ctl.conn&&ctl.conn!==conn)try{ctl.conn.close()}catch(e){};ctl.conn=conn;conn.send(msgNow());chip()});
+    conn.on('open',()=>{clearTimeout(done);ctl.busy=false;ctl.failed=false;if(ctl.conn&&ctl.conn!==conn)try{ctl.conn.close()}catch(e){};ctl.conn=conn;conn.send(msgNow());chip()});
     conn.on('close',()=>{if(ctl.conn===conn)ctl.conn=null;chip()});
     conn.on('error',()=>{if(ctl.conn===conn)ctl.conn=null;chip()});
   });
@@ -914,7 +914,7 @@ function chip(){
   const el=$('#linkChip');if(!el)return;
   const on=ctl.conn&&ctl.conn.open;
   el.className='chip'+(on?' on':ctl.code?' wait':'');
-  el.querySelector('span').textContent=on?`TV 연결됨 ${ctl.code}`:ctl.code?(ctl.busy?`TV ${ctl.code} 연결 중`:`TV ${ctl.code} 다시 연결 중`):'TV 연결';
+  el.querySelector('span').textContent=on?`TV 연결됨 ${ctl.code}`:ctl.code?(ctl.failed?`TV ${ctl.code} 연결 안 됨, 다시 시도 중`:`TV ${ctl.code} 연결 중`):'TV 연결';
 }
 function linkDialog(){
   modal(`<h3>TV 연결</h3><p>TV 브라우저에서 이 주소를 열고 <b>전광판</b>을 고르면 네 자리 번호가 나옵니다. 그 번호를 적으세요.</p>
@@ -925,7 +925,7 @@ function linkDialog(){
     if(a!=='ok')return true;
     const v=$('#codeIn').value.replace(/\D/g,'');
     if(v.length!==4){toast('네 자리 번호를 적어 주세요');return false}
-    ctl.code=v;localStorage.setItem(TARGETKEY,v);try{ctl.conn&&ctl.conn.close()}catch(e){};ctl.conn=null;ctl.busy=false;ctlTry();toast(`TV ${v}에 연결하는 중`);return true;
+    ctl.code=v;ctl.failed=false;localStorage.setItem(TARGETKEY,v);try{ctl.conn&&ctl.conn.close()}catch(e){};ctl.conn=null;ctl.busy=false;ctlTry();toast(`TV ${v}에 연결하는 중`);return true;
   });
   setTimeout(()=>{const i=$('#codeIn');i&&i.select()},50);
 }
